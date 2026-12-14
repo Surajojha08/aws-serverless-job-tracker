@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Serverless job application tracker
+Resources:
+  TrackerApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Auth:
+        DefaultAuthorizer: AWS_IAM
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+  Applications:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      PrimaryKey:
+        Name: id
+        Type: String
+  Tracker:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Handler: app.handler
+      CodeUri: .
+      Timeout: 10
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Applications
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt Applications.Arn
+      Events:
+        Create:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TrackerApi
+            Path: /applications
+            Method: POST
+        Read:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TrackerApi
+            Path: /applications/{id}
+            Method: GET
+        Update:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TrackerApi
+            Path: /applications/{id}
+            Method: PATCH
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${TrackerApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
